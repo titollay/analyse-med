@@ -1,7 +1,148 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&display=swap");
 @import "tailwindcss";
 
-@layer base {
-  body {
-    @apply bg-white text-gray-900 transition-colors duration-300;
-  }
+/* Class-based dark mode (not prefers-color-scheme) — keeps admin/theme in sync */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Geeko-inspired Design System ── */
+:root {
+  --bg-sky: #f0f8fe;
+  --bg-main: #f4f7fa;
+  --bg-alt: #ffffff;
+  --bg-dark: #12154a;
+  --color-heading: #2b2b2b;
+  --color-body: #777777;
+  --color-accent: #3498db;
+  --color-accent-dark: #2980b9;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.06);
+
+  /* Admin Dashboard Tokens */
+  --admin-page-bg: #f8fafc;
+  --admin-card-bg: #ffffff;
+  --admin-card-border: rgba(0, 0, 0, 0.05);
+  --admin-primary: #3498db;
+  --admin-primary-rgb: 52, 152, 219;
+  --admin-primary-dark: #2980b9;
+  --admin-primary-light: #5dade2;
+  --admin-primary-soft: #eaf4fb;
+  --admin-primary-muted: rgba(52, 152, 219, 0.22);
+}
+
+.dark {
+  --bg-sky: #0c0f1e;
+  --bg-main: #0c0f1e;
+  --bg-alt: #0c0f1e;
+  --bg-dark: #070914;
+  --color-heading: #ffffff;
+  --color-body: rgba(255, 255, 255, 0.7);
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.4);
+
+  /* Admin Dashboard Tokens */
+  --admin-page-bg: #0a0a0a;
+  --admin-card-bg: #111827;
+  --admin-card-border: rgba(255, 255, 255, 0.08);
+  --admin-primary: #3498db;
+  --admin-primary-rgb: 52, 152, 219;
+  --admin-primary-soft: color-mix(in srgb, var(--admin-primary) 18%, #111827);
+  --admin-primary-muted: color-mix(in srgb, var(--admin-primary) 28%, transparent);
+}
+
+html,
+body {
+  background-color: var(--bg-alt);
+  color: var(--color-body);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+/* Box layout from Customizer */
+[data-layout-type="box"] #dashboard-layout {
+  max-width: 1400px;
+  margin: 0 auto;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.08);
+}
+
+/* Global font applied via body */
+#dashboard-layout {
+  font-family: inherit;
+}
+
+.section-label {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.7rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.section-label::before {
+  content: "";
+  display: inline-block;
+  width: 40px;
+  height: 1px;
+  background: var(--color-accent);
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+/* Geeko wave separator utility */
+.wavy-divider {
+  overflow: hidden;
+  line-height: 0;
+  margin-left: -1px;
+  margin-right: -1px;
+}
+
+.wavy-divider svg {
+  display: block;
+  width: calc(100% + 2px);
+  position: relative;
+}
+
+.bg-sky {
+  background-color: var(--bg-sky);
+}
+
+/* Public CV Viewer Fixes */
+.public-cv-viewer .print-page {
+  position: relative !important;
+  left: 0 !important;
+  top: 0 !important;
+  display: grid !important;
+  visibility: visible !important;
+  margin: 0 auto !important;
+}
+
+.public-cv-viewer div[style*="position: absolute"][style*="width: 1px"] {
+  position: relative !important;
+  width: auto !important;
+  height: auto !important;
+  overflow: visible !important;
+  left: 0 !important;
+  visibility: visible !important;
+}
+
+/* 404 Immersive Layout Fix */
+body.is-404 #site-header,
+body.is-404 #site-footer,
+body.is-404 .sidebar-root,
+body.is-404 #dashboard-layout header,
+body.is-404 #dashboard-layout .dashboard-main-wrapper > aside {
+  display: none !important;
+}
+
+body.is-404 #dashboard-layout {
+  display: block !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+body.is-404 .content-area-wrapper {
+  padding: 0 !important;
+  margin: 0 !important;
 }

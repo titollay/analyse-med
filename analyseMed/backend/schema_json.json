@@ -1,0 +1,342 @@
+[
+  {
+    "Nom": "AMLODIPINE MAPHAR",
+    "Dosage": "10 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 28",
+    "Type": "COMPRIME SECABLE",
+    "PPV": "PPV 64,00 DH",
+    "PH": "PH 40,00 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "AMLODIPINE MAPHAR",
+    "Dosage": "5 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 28",
+    "Type": "COMPRIME SECABLE",
+    "PPV": "PPV 36,20 DH",
+    "PH": "PH 22,60 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPICOR",
+    "Dosage": "10 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 30",
+    "Type": "COMPRIME",
+    "PPV": "PPV 75,90 DH",
+    "PH": "PH 47,50 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPICOR",
+    "Dosage": "10 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 60",
+    "Type": "COMPRIME",
+    "PPV": "PPV 150,10 DH",
+    "PH": "PH 93,80 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPICOR",
+    "Dosage": "5 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 30",
+    "Type": "COMPRIME",
+    "PPV": "PPV 51,80 DH",
+    "PH": "PH 32,30 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPICOR",
+    "Dosage": "5 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 60",
+    "Type": "COMPRIME",
+    "PPV": "PPV 99,00 DH",
+    "PH": "PH 61,90 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPREZAR",
+    "Dosage": "50 MG / 12,5 MG",
+    "Substance Active": "LOSARTAN // HYDROCHLOROTHIAZIDE",
+    "Présentation": "BOITE DE 30",
+    "Type": "COMPRIME PELLICULE",
+    "PPV": "PPV 114,30 DH",
+    "PH": "PH 71,50 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPREZAR",
+    "Dosage": "50 MG / 12,5 MG",
+    "Substance Active": "LOSARTAN // HYDROCHLOROTHIAZIDE",
+    "Présentation": "BOITE DE 90",
+    "Type": "COMPRIME PELLICULE",
+    "PPV": "PPV 308,00 DH",
+    "PH": "PH 204,00 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "DIPREZAR FORT",
+    "Dosage": "100 MG / 25 MG",
+    "Substance Active": "LOSARTAN // HYDROCHLOROTHIAZIDE",
+    "Présentation": "BOITE DE 30",
+    "Type": "COMPRIME PELLICULE",
+    "PPV": "PPV 149,70 DH",
+    "PH": "PH 93,60 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPREZAR FORT",
+    "Dosage": "100 MG / 25 MG",
+    "Substance Active": "LOSARTAN // HYDROCHLOROTHIAZIDE",
+    "Présentation": "BOITE DE 90",
+    "Type": "COMPRIME PELLICULE",
+    "PPV": "PPV 403,00 DH",
+    "PH": "PH 268,00 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "DIPRIVAN",
+    "Dosage": "200 MG / 20 ML",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "BOITE DE 5 AMPOULES DE 20 ML",
+    "Type": "EMULSION INJECTABLE EN IV",
+    "PPV": "PPV 275,00 DH",
+    "PH": "PH 183,20 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPROLENE",
+    "Dosage": "0.0005",
+    "Substance Active": "BETAMETHASONE (DIPROPIONATE)",
+    "Présentation": "TUBE DE 15 G",
+    "Type": "POMMADE",
+    "PPV": "PPV 22,30 DH",
+    "PH": "PH 14,00 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPROSONE",
+    "Dosage": "0.0005",
+    "Substance Active": "BETAMETHASONE (DIPROPIONATE)",
+    "Présentation": "TUBE DE 15 G",
+    "Type": "CREME",
+    "PPV": "PPV 16,20 DH",
+    "PH": "PH 10,10 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPROSONE",
+    "Dosage": "0.0005",
+    "Substance Active": "BETAMETHASONE (DIPROPIONATE)",
+    "Présentation": "TUBE DE 30 G",
+    "Type": "POMMADE",
+    "PPV": "PPV 30,40 DH",
+    "PH": "PH 19,00 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "DIPROSTENE",
+    "Dosage": "0,643 / 0,263 G",
+    "Substance Active": "BETAMETHASONE (DIPROPIONATE) // BETAMETHASONE (PHOSPHATE DISODIQUE)",
+    "Présentation": "BOITE DE 1 SERINGUE PRE REMPLIE DE 1 ML ET 2 AIGUILLES",
+    "Type": "SUSPENSION POUR PERFUSION INTRAVEINEUSE",
+    "PPV": "PPV 52,90 DH",
+    "PH": "PH 33,00 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "LODIPINE GALENICA",
+    "Dosage": "10 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 14",
+    "Type": "COMPRIME",
+    "PPV": "PPV 36,70 DH",
+    "PH": "PH 22,90 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "LODIPINE GALENICA",
+    "Dosage": "10 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 30",
+    "Type": "COMPRIME",
+    "PPV": "PPV 70,90 DH",
+    "PH": "PH 44,30 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "LODIPINE GALENICA",
+    "Dosage": "5 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 14",
+    "Type": "COMPRIME",
+    "PPV": "PPV 19,00 DH",
+    "PH": "PH 11,90 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "LODIPINE GALENICA",
+    "Dosage": "5 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 30",
+    "Type": "COMPRIME",
+    "PPV": "PPV 36,20 DH",
+    "PH": "PH 22,60 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "NICARDIPINE AGUETTANT",
+    "Dosage": "10 MG / 10 ML",
+    "Substance Active": "NICARDIPINE (CHLORHYDRATE)",
+    "Présentation": "BOITE DE 10 AMPOLUES DE 10ML",
+    "Type": "SOLUTION INJECTABLE",
+    "PPV": "PPV 153,80 DH",
+    "PH": "PH 96,10 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "OLMADIP",
+    "Dosage": "10 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 28",
+    "Type": "COMPRIME",
+    "PPV": "PPV 54,90 DH",
+    "PH": "PH 34,30 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "OLMADIP",
+    "Dosage": "5 MG",
+    "Substance Active": "AMLODIPINE",
+    "Présentation": "BOITE DE 28",
+    "Type": "COMPRIME",
+    "PPV": "PPV 33,40 DH",
+    "PH": "PH 20,90 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "PHARMADIPINE",
+    "Dosage": "10 MG",
+    "Substance Active": "NIFEDIPINE",
+    "Présentation": "BOITE DE 30",
+    "Type": "CAPSULE",
+    "PPV": "PPV 35,90 DH",
+    "PH": "PH 22,40 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "PHARMADIPINE",
+    "Dosage": "10 MG",
+    "Substance Active": "NIFEDIPINE",
+    "Présentation": "BOITE DE 50",
+    "Type": "CAPSULE",
+    "PPV": "PPV 59,80 DH",
+    "PH": "PH 37,40 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "PHARMADIPINE",
+    "Dosage": "20 MG",
+    "Substance Active": "NIFEDIPINE",
+    "Présentation": "BOITE DE 25",
+    "Type": "CAPSULE",
+    "PPV": "PPV 63,50 DH",
+    "PH": "PH 39,70 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "PROPOFOL FRESENIUS",
+    "Dosage": "1% (10 MG / ML)",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "BOITE DE 5 AMPOULES DE 20 ML",
+    "Type": "EMULSION INJECTABLE (IV) OU POUR PERFUSION",
+    "PPV": "PPV 275,00 DH",
+    "PH": "PH 183,20 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "PROPOFOL FRESENIUS",
+    "Dosage": "0.01",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "FLACON DE 50 ML",
+    "Type": "EMULSION INJECTABLE ET POUR PERFUSION",
+    "PPV": "PPV 209,00 DH",
+    "PH": "PH 130,80 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "PROPOFOL FRESENIUS",
+    "Dosage": "0.01",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "FLACON DE 100 ML",
+    "Type": "EMULSION INJECTABLE ET POUR PERFUSION",
+    "PPV": "PPV 393,00 DH",
+    "PH": "PH 261,00 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "PROPOFOL KABI",
+    "Dosage": "1 % ( 10 MG / ML )",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "BOITE DE 5 AMPOULES DE 20 ML D’EMULSION",
+    "Type": "EMULSION INJECTABLE ET POUR PERFUSION",
+    "PPV": "PPV 274,00 DH",
+    "PH": "PH 182,70 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "PROPOFOL-LIPURO",
+    "Dosage": "1% (10 MG / ML)",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "BOITE DE 5 AMPOULES DE 20 ML",
+    "Type": "EMULSION INJECTABLE (IV) OU POUR PERFUSION",
+    "PPV": "PPV 275,00 DH",
+    "PH": "PH 183,20 DH",
+    "Statut": "Commercialisé AO"
+  },
+  {
+    "Nom": "PROVIVE",
+    "Dosage": "1%",
+    "Substance Active": "PROPOFOL",
+    "Présentation": "BOITE DE 5",
+    "Type": "EMULSION INJECTABLE (IV) SOUS FLACON 20 ML",
+    "PPV": "PPV 159,60 DH",
+    "PH": "PH 99,70 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "VACCIN ANTIDIPHTERIQUE ET ANTITETANIQUE ADSORBE POUR ADULTES ET ADOLESCENTS",
+    "Dosage": "-",
+    "Substance Active": "VACCIN ( DIPHTERIE // TETANOS )",
+    "Présentation": "BOITE DE 1 AMPOULE",
+    "Type": "SUSPENSION INJECTABLE UNE DOSE",
+    "PPV": "PPV 14,00 DH",
+    "PH": "PH 8,70 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "ZANIDIP",
+    "Dosage": "10 MG",
+    "Substance Active": "LERCANIDIPINE",
+    "Présentation": "BOITE DE 14",
+    "Type": "COMPRIME PELLICULE",
+    "PPV": "PPV 54,60 DH",
+    "PH": "PH 34,10 DH",
+    "Statut": "Commercialisé"
+  },
+  {
+    "Nom": "ZANIDIP",
+    "Dosage": "10 MG",
+    "Substance Active": "LERCANIDIPINE",
+    "Présentation": "BOITE DE 28",
+    "Type": "COMPRIME PELLICULE",
+    "PPV": "PPV 97,20 DH",
+    "PH": "PH 60,80 DH",
+    "Statut": "Commercialisé"
+  }
+]

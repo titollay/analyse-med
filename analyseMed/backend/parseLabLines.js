@@ -1,329 +1,255 @@
 /**
- * Parser لاستخراج (اسم التحليل + القيمة + الوحدة) من نص OCR.
- * التقييم ديناميكي: يعتمد على المدى المرجعي المستخرج من السطر نفسه.
+ * parseLabLines — Validation and Normalization for Layout-Aware OCR results.
+ *
+ * Since OCR Service now uses OpenCV + Surya Layout Detection + Surya OCR,
+ * this module no longer extracts data from raw text.
+ * 
+ * New responsibilities:
+ *   - Validation: Verify data integrity and required fields
+ *   - Normalization: Standardize values, units, and test names
+ *   - Data Cleaning: Remove invalid entries and duplicates
+ *   - Fuzzy Correction: Fix OCR errors in test names
+ *
+ * Public API:
+ *   validateAndNormalize(parsedTests) -> [{ testName, value, unit, reference, confidence, ... }]
+ *   normalizeLabValue(testName, value, unit) -> normalized value
+ *   normalizeTestName(testName) -> corrected test name
  */
 
-import { canonicalKey, isValidLabTest } from "./labTypes.js";
 import {
-  detectUnit,
-  extractAllRefRanges,
-  normalizeParsedEntry,
-  pickBestRefRange,
-  scoreParsedEntry,
-} from "./labRefRange.js";
+  canonicalKey,
+  isValidLabTest,
+  fuzzyCorrectTestName,
+} from "./labTypes.js";
+import { normalizeParsedEntry, scoreParsedEntry } from "./labRefRange.js";
+import { cleanValue, scanTests, buildSegments, extractFromSegment, makeClaimRegistry } from "./parserCore.js";
+import { TEST_PATTERNS, correctTestNameText } from "./parserPatterns.js";
+import { generateTestPatternsFromCatalog } from "./lookupRefRange.js";
+import fs from "fs";
 
-const UNITS =
-  "%|mg\\/dL|g\\/dL|mmol\\/L|U\\/L|IU\\/L|mEq\\/L|ng\\/mL|pg\\/mL|µg\\/dL|ug\\/dL|g\\/L|G\\/l|T\\/l|fl|pg|10\\^9\\/L|10\\^12\\/L|mille\\/mm3|\\/mm3";
-
-const LINE_PATTERNS = [
-  new RegExp(
-    `^\\s*(?<name>[A-Za-zÀ-ÿ\\u0600-\\u06FF][A-Za-zÀ-ÿ\\u0600-\\u06FF0-9\\s\\-.']+?)\\s*[:=]?\\s*(?<value>\\d+[,.]\\d+|\\d+)\\s*(?:(?:×|x)\\s*)?(?:10\\^?\\d+\\/L\\s*)?(?:${UNITS}\\b)?`,
-    "i"
-  ),
-];
-
-const KNOWN_TERM_PATTERNS = [
-  { re: /\bleucocytes?\b/i, name: "Leucocytes", kind: "wbc" },
-  { re: /\bh[éeèô]maties?\b/i, name: "Hématies", kind: "rbc" },
-  { re: /\bh[éeè]moglobine\b/i, name: "Hémoglobine", kind: "hb" },
-  { re: /\bh[ôo]moglosine\b/i, name: "Hémoglobine", kind: "hb" },
-  { re: /\bh[éeè]matocrite\b/i, name: "Hématocrite", kind: "hct" },
-  { re: /\bplaquettes?\b/i, name: "PLAQUETTES", kind: "plt" },
-  { re: /\bpolynucl[éeè]aires?\s+neutrophiles?\b/i, name: "Polynucléaires neutrophiles", kind: "pct" },
-  { re: /\bneutrophiles?\b/i, name: "Neutrophiles", kind: "pct" },
-  { re: /\blymphocytes?\b/i, name: "Lymphocytes", kind: "pct" },
-  { re: /\bmonocytes?\b/i, name: "Monocytes", kind: "pct" },
-  { re: /\b[ée]osinophiles?\b/i, name: "Éosinophiles", kind: "pct" },
-  { re: /\bbasophiles?\b/i, name: "Basophiles", kind: "pct" },
-  { re: /\bv\.?\s*g\.?\s*m\b/i, name: "V.G.M", kind: "vgm" },
-  { re: /\bt\.?\s*g\.?\s*m\.?\s*h\b/i, name: "T.G.M.H", kind: "tgmh" },
-  { re: /\bc\.?\s*c\.?\s*m\.?\s*h\b/i, name: "C.C.M.H", kind: "ccmh" },
-  { re: /\bvolume\s+plaquettaire\b/i, name: "Volume Plaquettaire Moyen", kind: "mpv" },
-  { re: /\bglucose\b/i, name: "Glucose", kind: "glucose" },
-  { re: /\bglyc[éeè]mie\b/i, name: "Glycémie", kind: "glucose" },
-];
-
-function cleanName(name) {
-  return String(name || "")
-    .replace(/\s+/g, " ")
-    .replace(/[|•·]/g, "")
-    .trim()
-    .slice(0, 120);
+function logToFile(...args) {
+  const message = args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ') + '\n';
+  fs.appendFileSync('./parseLabLines.log', message);
 }
 
-function cleanValue(value) {
-  return String(value || "").replace(",", ".").trim();
-}
+/**
+ * Validate a single test entry from Layout-Aware OCR
+ */
+function validateTestEntry(test) {
+  const errors = [];
+  const warnings = [];
 
-function extractNumbers(line) {
-  const found = [];
-  const seen = new Set();
-
-  for (const m of line.matchAll(/(\d+)[,.](\d+)/g)) {
-    const val = parseFloat(`${m[1]}.${m[2]}`);
-    const key = `${m.index}:${val}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      found.push({ value: val, raw: m[0], hasDecimal: true, index: m.index });
-    }
+  // Check required fields
+  if (!test.name || typeof test.name !== 'string' || test.name.trim().length === 0) {
+    errors.push('Missing or invalid test name');
   }
 
-  for (const m of line.matchAll(/\b(\d{2,7})\b/g)) {
-    const val = parseInt(m[1], 10);
-    const key = `${m.index}:${val}`;
-    if (seen.has(key)) continue;
-    if (val >= 1900 && val <= 2100) continue;
-    seen.add(key);
-    found.push({ value: val, raw: m[1], hasDecimal: false, index: m.index });
+  if (!test.value || test.value.toString().trim().length === 0) {
+    errors.push('Missing or invalid value');
   }
 
-  return found.sort((a, b) => a.index - b.index);
-}
-
-/** استبعاد الأرقام الموجودة داخل المدى المرجعي (مثل 12-16 أو 150-400) */
-function extractValueCandidates(line) {
-  const refSpans = [];
-  for (const m of line.matchAll(/[\(\[]?\s*\d+[,.]?\d*\s*-\s*\d+[,.]?\d*\s*[\)\]]?/g)) {
-    refSpans.push({ start: m.index, end: m.index + m[0].length });
+  // Check confidence threshold
+  const confidence = test.confidence || 0.0;
+  if (confidence < 0.5) {
+    warnings.push(`Low confidence: ${confidence.toFixed(2)}`);
   }
 
-  const inRefSpan = (index, length = 1) =>
-    refSpans.some((s) => index >= s.start && index < s.end);
+  // Mark as uncertain if confidence is below threshold
+  const isUncertain = confidence < 0.7;
 
-  return extractNumbers(line).filter((n) => !inRefSpan(n.index, n.raw.length));
-}
-
-function pickValueNearRef(nums, line, unitHint = "") {
-  const ranges = extractAllRefRanges(line);
-  if (ranges.length === 0 || nums.length === 0) return null;
-
-  let best = null;
-  let bestScore = -1;
-  for (const n of nums) {
-    for (const ref of ranges) {
-      if (ref.upperOnly) {
-        if (n.value <= ref.max * 1.5) {
-          const s = 50 - Math.abs(n.value - ref.max);
-          if (s > bestScore) {
-            bestScore = s;
-            best = n;
-          }
-        }
-        continue;
-      }
-      const span = ref.max - ref.min || 1;
-      if (n.value >= ref.min - span && n.value <= ref.max + span) {
-        const inside = n.value >= ref.min && n.value <= ref.max ? 100 : 60;
-        const s = inside - Math.abs(n.value - (ref.min + ref.max) / 2) / span;
-        if (s > bestScore) {
-          bestScore = s;
-          best = n;
-        }
-      }
-      // OCR قرأ 301700 بدل 301.7 — جرّب ÷1000
-      if (n.value >= 10000) {
-        const scaled = n.value / 1000;
-        if (scaled >= ref.min - span && scaled <= ref.max + span) {
-          const s = 80 - Math.abs(scaled - (ref.min + ref.max) / 2);
-          if (s > bestScore) {
-            bestScore = s;
-            best = { ...n, value: scaled, scaled: true };
-          }
-        }
-      }
-    }
-  }
-  return best;
-}
-
-function pickValueForKind(kind, line, afterIndex = 0) {
-  const slice = line.slice(afterIndex);
-  const nums = extractValueCandidates(line)
-    .filter((n) => n.index >= afterIndex)
-    .map((n) => ({ ...n, index: n.index }));
-  const unit = detectUnit(slice, 0);
-
-  if (nums.length === 0) return { value: "", unit: "" };
-
-  const refPick = pickValueNearRef(nums, line, unit);
-  if (refPick) {
-    return {
-      value: String(refPick.value),
-      unit: unit || defaultUnitForKind(kind),
-    };
-  }
-
-  if (kind === "pct") {
-    const pctDec = slice.match(/(\d+)[,.](\d+)\s*%/);
-    if (pctDec) return { value: cleanValue(`${pctDec[1]},${pctDec[2]}`), unit: "%" };
-    const pctInt = slice.match(/(\d{1,3})\s*%/);
-    if (pctInt) {
-      let v = parseInt(pctInt[1], 10);
-      if (v >= 100) v = v / 10;
-      return { value: String(v), unit: "%" };
-    }
-    const dec = nums.find((n) => n.hasDecimal && n.value > 0 && n.value <= 100);
-    if (dec) return { value: String(dec.value), unit: "%" };
-  }
-
-  if (kind === "plt") {
-    const u = detectUnit(slice, 0);
-    const dec = nums.find((n) => n.hasDecimal && n.value >= 50 && n.value <= 2000);
-    if (dec) return { value: String(dec.value), unit: u || "G/l" };
-    const hit = nums.find((n) => n.value >= 100 && n.value <= 2000);
-    if (hit) return { value: String(hit.value), unit: u || "G/l" };
-    const big = nums.find((n) => n.value >= 10000 && n.value < 1000000);
-    if (big) return { value: String(roundVal(big.value / 1000)), unit: u || "G/l" };
-  }
-
-  if (kind === "hb") {
-    const gdl = slice.match(/(\d+)[,.](\d+)\s*g\/?dl/i);
-    if (gdl) return { value: cleanValue(`${gdl[1]},${gdl[2]}`), unit: "g/dl" };
-    const dec = nums.find((n) => n.hasDecimal && n.value >= 5 && n.value <= 22);
-    if (dec) return { value: String(dec.value), unit: "g/dl" };
-  }
-
-  if (kind === "hct") {
-    const pct = slice.match(/(\d+)[,.](\d+)\s*%/);
-    if (pct) return { value: cleanValue(`${pct[1]},${pct[2]}`), unit: "%" };
-    const hit = nums.find((n) => n.value >= 20 && n.value <= 65);
-    if (hit) return { value: String(hit.value), unit: "%" };
-  }
-
-  if (kind === "wbc" || kind === "rbc") {
-    const u = kind === "wbc" ? "G/l" : "T/l";
-    const dec = nums.find((n) => n.hasDecimal && n.value > 0 && n.value < 30);
-    if (dec) return { value: String(dec.value), unit: u };
-    const big = nums.find((n) => !n.hasDecimal && n.value >= 1000 && n.value < 100000);
-    if (big) return { value: String((big.value / 1000).toFixed(2)), unit: u };
-  }
-
-  if (kind === "tgmh" || kind === "ccmh" || kind === "mpv" || kind === "vgm") {
-    const dec = nums.find((n) => n.hasDecimal && n.value > 0 && n.value < 200);
-    if (dec) {
-      return {
-        value: String(dec.value),
-        unit: kind === "mpv" || kind === "vgm" ? "fl" : kind === "tgmh" ? "pg" : "g/dl",
-      };
-    }
-    const whole = nums.find((n) => n.value >= 5 && n.value < 200);
-    if (whole) return { value: String(whole.value), unit: kind === "mpv" || kind === "vgm" ? "fl" : "" };
-  }
-
-  const dec = nums.find((n) => n.hasDecimal);
-  if (dec) return { value: String(dec.value), unit: unit || "" };
-  return { value: String(nums[0].value), unit: unit || "" };
-}
-
-function roundVal(n) {
-  const r = Math.round(n * 1000) / 1000;
-  return Number.isInteger(r) ? r : r;
-}
-
-function defaultUnitForKind(kind) {
-  const map = {
-    wbc: "G/l",
-    rbc: "T/l",
-    hb: "g/dl",
-    hct: "%",
-    plt: "G/l",
-    pct: "%",
-    vgm: "fl",
-    tgmh: "pg",
-    ccmh: "g/dl",
-    mpv: "fl",
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+    isUncertain
   };
-  return map[kind] || "";
 }
 
-/** @deprecated استخدم normalizeParsedEntry من labRefRange */
+/**
+ * Normalize a test entry
+ */
+function normalizeTestEntry(test) {
+  const testName = test.name || '';
+  const value = test.value || '';
+  const unit = test.unit || '';
+  const reference = test.reference || '';
+
+  // Normalize value using existing normalization logic
+  const normalizedEntry = normalizeParsedEntry({
+    testName,
+    value,
+    unit,
+    rawLine: `${testName} ${value} ${unit} ${reference}`.trim()
+  });
+
+  // Fuzzy correct test name
+  const correctedName = fuzzyCorrectTestName(testName);
+  const finalName = correctedName && correctedName !== testName ? correctedName : testName;
+
+  return {
+    ...test,
+    name: finalName,
+    value: normalizedEntry.value,
+    unit: normalizedEntry.unit,
+    reference: reference,
+    normalized: true
+  };
+}
+
+/**
+ * Remove duplicate test entries based on canonical key
+ */
+function dedupeResults(results) {
+  const byKey = new Map();
+  for (const r of results) {
+    const key = canonicalKey(r.name);
+    const prev = byKey.get(key);
+    if (!prev) {
+      byKey.set(key, r);
+      continue;
+    }
+    // Keep the entry with higher confidence
+    const scoreNew = r.confidence || 0.0;
+    const scorePrev = prev.confidence || 0.0;
+    if (scoreNew > scorePrev) {
+      byKey.set(key, r);
+    }
+  }
+  return [...byKey.values()];
+}
+
+/**
+ * Filter out invalid test entries
+ */
+function filterInvalidResults(results) {
+  return results.filter(r => {
+    const validation = validateTestEntry(r);
+    return validation.valid;
+  });
+}
+
+/**
+ * Main function: Validate and normalize parsed tests from Layout-Aware OCR
+ * 
+ * @param {Array} parsedTests - Array of test entries from OCR Service
+ * @returns {Array} - Validated and normalized test entries
+ */
+export function validateAndNormalize(parsedTests) {
+  logToFile('=== validateAndNormalize called ===');
+  logToFile('Input tests count:', parsedTests?.length || 0);
+
+  if (!Array.isArray(parsedTests) || parsedTests.length === 0) {
+    logToFile('ERROR: No input tests');
+    return [];
+  }
+
+  // Step 1: Validate entries
+  const validated = [];
+  for (const test of parsedTests) {
+    const validation = validateTestEntry(test);
+    if (validation.valid) {
+      validated.push({
+        ...test,
+        is_uncertain: validation.isUncertain,
+        warnings: validation.warnings
+      });
+    } else {
+      logToFile('Invalid test entry:', test.name, validation.errors);
+    }
+  }
+
+  logToFile('Validated entries:', validated.length);
+
+  // Step 2: Normalize entries
+  const normalized = validated.map(test => normalizeTestEntry(test));
+  logToFile('Normalized entries:', normalized.length);
+
+  // Step 3: Filter by valid lab test names
+  const filtered = normalized.filter(r => isValidLabTest(r.name));
+  logToFile('Filtered entries (valid test names):', filtered.length);
+
+  // Step 4: Remove duplicates
+  const deduped = dedupeResults(filtered);
+  logToFile('Deduplicated entries:', deduped.length);
+
+  logToFile('Final results:', deduped);
+
+  return deduped.length > 0 ? deduped : [];
+}
+
+/**
+ * Normalize a lab value (backward compatibility)
+ */
 export function normalizeLabValue(testName, value, unit = "", rawLine = "") {
   const entry = normalizeParsedEntry({ testName, value, unit, rawLine });
   return entry.value;
 }
 
-function withNormalizedValue(entry) {
-  return normalizeParsedEntry(entry);
+/**
+ * Normalize a test name (backward compatibility)
+ */
+export function normalizeTestName(testName) {
+  const corrected = fuzzyCorrectTestName(testName);
+  return corrected || testName;
 }
 
-function dedupeResults(results) {
-  const byKey = new Map();
-  for (const r of results) {
-    const key = canonicalKey(r.testName);
-    const prev = byKey.get(key);
-    if (!prev || scoreParsedEntry(r) > scoreParsedEntry(prev)) byKey.set(key, r);
+/**
+ * Legacy function for backward compatibility with raw OCR text
+ * This is kept for fallback scenarios where Layout-Aware OCR is not available
+ */
+export function parseLabLines(ocrText) {
+  logToFile('=== parseLabLines (legacy) called ===');
+  logToFile('WARNING: Using legacy OCR text parsing. Layout-Aware OCR should be preferred.');
+  
+  const corrected = correctTestNameText(ocrText || "");
+  if (!corrected.trim()) {
+    return [];
   }
-  return [...byKey.values()];
-}
 
-function parseLine(line) {
-  for (const pattern of LINE_PATTERNS) {
-    const match = line.match(pattern);
-    if (!match?.groups?.name || !match?.groups?.value) continue;
-
-    const name = cleanName(match.groups.name);
-    const value = cleanValue(match.groups.value);
-    const unit = detectUnit(line, match.index || 0);
-    if (name.length >= 2 && value) {
-      return withNormalizedValue({ testName: name, value, unit, rawLine: line, source: "line-pattern" });
+  const staticPatterns = TEST_PATTERNS;
+  const dynamicPatterns = generateTestPatternsFromCatalog();
+  const allPatterns = [...staticPatterns];
+  const seenNames = new Set(staticPatterns.map(p => p.name.toLowerCase()));
+  
+  for (const pattern of dynamicPatterns) {
+    const nameLower = pattern.name.toLowerCase();
+    if (!seenNames.has(nameLower)) {
+      seenNames.add(nameLower);
+      allPatterns.push(pattern);
     }
   }
-  return null;
-}
 
-function scanKnownTermsInLine(line) {
-  const found = [];
-  for (const { re, name, kind } of KNOWN_TERM_PATTERNS) {
-    const m = line.match(re);
-    if (!m) continue;
-
-    const { value, unit } = pickValueForKind(kind, line, m.index);
-    if (!value) continue;
-
-    found.push(
-      withNormalizedValue({
-        testName: name,
-        value,
-        unit,
-        rawLine: line,
-        source: "known-term",
-      })
-    );
-  }
-  return found;
-}
-
-function scanKnownTermsInText(ocrText) {
-  const lines = String(ocrText || "").split(/\r?\n/);
-  const results = [];
-  for (const line of lines) {
-    if (line.trim().length < 3) continue;
-    results.push(...scanKnownTermsInLine(line));
-  }
-  return results;
-}
-
-export function parseLabLines(ocrText) {
-  const lines = String(ocrText || "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const results = [];
-  for (const line of lines) {
-    const parsed = parseLine(line);
-    if (parsed) results.push(parsed);
+  const tests = scanTests(corrected, allPatterns);
+  if (tests.length === 0) {
+    return [];
   }
 
-  const known = [
-    ...scanKnownTermsInText(ocrText),
-    ...scanKnownTermsInLine(String(ocrText || "").replace(/\s+/g, " ")),
-  ];
+  const segments = buildSegments(corrected, tests);
+  const claim = makeClaimRegistry();
+  const raw = [];
 
-  const merged = dedupeResults([...known, ...results]).filter((r) => isValidLabTest(r.testName));
+  for (const seg of segments) {
+    const extracted = extractFromSegment(seg, corrected, claim);
+    if (extracted && extracted.value) {
+      raw.push({
+        testName: seg.owner.name,
+        value: extracted.value,
+        unit: extracted.unit || "",
+        rawLine: seg.text.trim(),
+        ocrLine: corrected.slice(seg.start, seg.end).trim(),
+        source: "legacy-parser",
+      });
+    }
+  }
+
+  const merged = dedupeResults(raw)
+    .map((r) => {
+      const fixed = fuzzyCorrectTestName(r.testName);
+      return fixed && fixed !== r.testName ? { ...r, testName: fixed } : r;
+    })
+    .filter((r) => isValidLabTest(r.testName));
 
   return merged.length > 0 ? merged : [];
 }
 
-// تصدير للاختبار
-export { scoreParsedEntry, pickBestRefRange };
+export { scoreParsedEntry, normalizeParsedEntry, cleanValue };

@@ -27,10 +27,16 @@ export function extractAllRefRanges(text) {
     pushRange(ranges, seen, m[1], m[2], m[0]);
   }
 
-  const upperOnly = src.match(/\(\s*<\s*(\d+[,.]?\d*)\s*\)/);
-  if (upperOnly) {
-    const max = parseFloat(cleanValue(upperOnly[1]));
-    if (max > 0) ranges.push({ min: null, max, raw: upperOnly[0], upperOnly: true });
+  // < 5 أو (< 0,50) أو <1
+  for (const m of src.matchAll(/\(?\s*<\s*(\d+[,.]?\d*)\s*\)?/g)) {
+    const max = parseFloat(cleanValue(m[1]));
+    if (max > 0) {
+      const key = `u:${max}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        ranges.push({ min: null, max, raw: m[0].trim(), upperOnly: true });
+      }
+    }
   }
 
   return ranges;
@@ -86,37 +92,53 @@ export function convertToCanonical(testKey, value, unit = "") {
 
   const u = String(unit || "").toLowerCase().replace(/\s+/g, "");
   const key = canonicalKey(testKey);
-  const target = CANONICAL_UNIT_BY_TEST[key] || unit || "";
-
-  // Leucocytes /mm3 أو /µl → G/l (÷1000)
-  if (key === "leukocytes") {
-    if (/\/mm3|\/µl|\/ul/.test(u) || (u === "" && v >= 1000 && v < 50000)) {
-      const converted = v >= 1000 ? v / 1000 : v;
-      return { value: roundVal(converted), unit: "G/l", factor: v >= 1000 ? 1 / 1000 : 1 };
-    }
-    if (v >= 100 && v < 10000) return { value: roundVal(v / 100), unit: "G/l", factor: 1 / 100 };
+  // إذا كانت الوحدة مطلقة G/l للصيغة — لا تُحوَّل إلى %
+  if (
+    /neutroph|lympho|monocyte|eosino|basoph/.test(key) &&
+    (/g\/l/.test(u) || /10\^?9/.test(u))
+  ) {
+    return { value: roundVal(v), unit: "G/l", factor: 1 };
   }
 
-  // Érythrocytes /mm3 → T/l
+  const target = CANONICAL_UNIT_BY_TEST[key] || unit || "";
+
+  // Leucocytes: احتفظ بـ /mm3 كما في التقرير (لا ÷1000 إن المدى أيضاً بالآلاف)
+  if (key === "leukocytes") {
+    if (/\/mm3|\/µl|\/ul/.test(u)) {
+      return { value: roundVal(v), unit: "/mm3", factor: 1 };
+    }
+    if (u === "" && v >= 1000 && v < 50000) {
+      return { value: roundVal(v), unit: "/mm3", factor: 1 };
+    }
+    if (/g\/l/.test(u) || /10\^?9/.test(u)) {
+      return { value: roundVal(v), unit: "G/l", factor: 1 };
+    }
+  }
+
+  // Érythrocytes /mm3 أو M/mm3
   if (key === "erythrocytes") {
+    if (/m\/mm3/.test(u)) return { value: roundVal(v), unit: "M/mm3", factor: 1 };
     if (/\/mm3|\/µl|\/ul/.test(u) || (u === "" && v >= 1000 && v < 8000000)) {
       const converted = v >= 1000000 ? v / 1e6 : v >= 1000 ? v / 1000 : v;
       return { value: roundVal(converted), unit: "T/l", factor: 1 };
     }
-    if (v >= 100 && v < 1000) return { value: roundVal(v / 100), unit: "T/l", factor: 1 / 100 };
+    if (/t\/l/.test(u)) return { value: roundVal(v), unit: "T/l", factor: 1 };
   }
 
-  // Plaquettes: Mille/mm3 = G/l (نفس الرقم)، /mm3 خام → ÷1000
+  // Plaquettes: احتفظ بـ /mm3 للتقارير (197 000)
   if (key === "platelets") {
+    if (/\/mm3/.test(u) && v >= 10000) {
+      return { value: roundVal(v), unit: "/mm3", factor: 1 };
+    }
     if (/mille/.test(u) || /g\/l/.test(u) || /10\^?9/.test(u)) {
       if (v >= 10000) return { value: roundVal(v / 1000), unit: "G/l", factor: 1 / 1000 };
       return { value: roundVal(v), unit: "G/l", factor: 1 };
     }
     if (/\/mm3/.test(u) && !/mille/.test(u)) {
-      if (v >= 10000) return { value: roundVal(v / 1000), unit: "G/l", factor: 1 / 1000 };
+      if (v >= 10000) return { value: roundVal(v), unit: "/mm3", factor: 1 };
       return { value: roundVal(v), unit: "G/l", factor: 1 };
     }
-    if (v >= 10000 && v < 1000000) return { value: roundVal(v / 1000), unit: "G/l", factor: 1 / 1000 };
+    if (v >= 10000 && v < 1000000) return { value: roundVal(v), unit: "/mm3", factor: 1 };
     if (v >= 100 && v <= 2000) return { value: roundVal(v), unit: "G/l", factor: 1 };
   }
 
@@ -164,7 +186,7 @@ export function isPlausibleRef(ref, value, unit = "", testName = "") {
   if (Number.isNaN(v)) return false;
 
   const u = String(unit || "").toLowerCase();
-  const isPct = u === "%" || kindForRef(testName, unit) === "pct_pct";
+  const isPct = u === "%" || (kindForRef(testName, unit) === "pct_pct" && !/g\/l/.test(u));
 
   if (ref.upperOnly) {
     return ref.max > 0 && (isPct ? ref.max <= 100 : ref.max > 0);
@@ -191,23 +213,50 @@ export function isPlausibleRef(ref, value, unit = "", testName = "") {
 export function pickBestRefRange(line, testName, unit, value) {
   const v = parseFloat(cleanValue(value));
   const ranges = extractAllRefRanges(line);
-  if (ranges.length === 0) return null;
+  if (ranges.length === 0 || Number.isNaN(v)) return null;
 
-  const plausible = ranges.filter((r) => isPlausibleRef(r, v, unit, testName));
-  const pool = plausible.length ? plausible : ranges;
+  const u = String(unit || "").toLowerCase();
+  const wantPct = u === "%" || u.includes("%");
 
-  // أولوية: المدى الذي تحتوي القيمة داخله
-  const inside = pool.filter((r) => !r.upperOnly && r.min != null && r.max != null && v >= r.min && v <= r.max);
+  let pool = ranges.filter((r) => isPlausibleRef(r, v, unit, testName));
+  if (wantPct) {
+    const pctPool = pool.filter(
+      (r) =>
+        (r.upperOnly && r.max <= 100) ||
+        (!r.upperOnly && r.max != null && r.max <= 100 && (r.min == null || r.min < 80)),
+    );
+    if (pctPool.length) pool = pctPool;
+  } else if (/mm3|g\/l/.test(u)) {
+    const absPool = pool.filter(
+      (r) => (r.upperOnly && r.max >= 50) || (!r.upperOnly && r.max != null && r.max >= 50),
+    );
+    if (absPool.length) pool = absPool;
+  }
+  if (!pool.length) {
+    pool = ranges.filter((r) => isPlausibleRef(r, v, unit, testName));
+  }
+  if (!pool.length) pool = ranges;
+
+  // أولوية: المدى الذي تحتوي القيمة داخله (بما فيه upperOnly)
+  const inside = pool.filter((r) => {
+    if (r.upperOnly) return v <= r.max;
+    return r.min != null && r.max != null && v >= r.min && v <= r.max;
+  });
   if (inside.length) {
-    return inside.sort((a, b) => a.max - a.min - (b.max - b.min))[0];
+    return inside.sort((a, b) => {
+      const sa = a.upperOnly ? a.max : a.max - a.min;
+      const sb = b.upperOnly ? b.max : b.max - b.min;
+      return sa - sb;
+    })[0];
   }
 
-  // ثانياً: أقرب مدى (أقل مسافة للمركز)
+  // ثانياً: أقرب مدى
   let best = null;
   let bestDist = Infinity;
   for (const r of pool) {
     if (r.upperOnly) {
-      const d = Math.abs(v - r.max);
+      // خارج الحد الأعلى: لا نزال نفضّل أقرب upperOnly للنسب
+      const d = v > r.max ? (v - r.max) * 0.5 : Math.abs(v - r.max);
       if (d < bestDist) {
         bestDist = d;
         best = r;
@@ -282,28 +331,35 @@ export function normalizeParsedEntry(entry) {
 
   const converted = convertToCanonical(entry.testName, v, unit);
   value = String(converted.value);
-  const finalUnit = converted.unit || unit || CANONICAL_UNIT_BY_TEST[testKey] || "";
+  // لا تستبدل وحدة G/l المطلقة بوحدة % الافتراضية
+  let finalUnit = converted.unit || unit || "";
+  if (!finalUnit) finalUnit = CANONICAL_UNIT_BY_TEST[testKey] || "";
+  if (/g\/l/i.test(unit) && /neutroph|lympho|monocyte|eosino|basoph/.test(testKey)) {
+    finalUnit = "G/l";
+  }
 
-  // تصحيحات OCR للنسب المئوية (فاصلة مفقودة)
+  // تصحيحات OCR للنسب المئوية فقط — لا تُطبَّق على القيم المطلقة (G/l)
   v = parseFloat(value);
   const u = finalUnit.toLowerCase();
-  if (u === "%" || /neutroph|lympho|monocyte|eosino|basoph/.test(testKey)) {
+  if (u === "%" || (u === "" && /neutroph|lympho|monocyte|eosino|basoph/.test(testKey))) {
     if (v >= 100 && v < 1000) value = String(roundVal(v / 10));
     if (testKey === "eosinophils" && v > 6 && v <= 50) value = String(roundVal(v / 10));
     if (testKey === "basophils" && v > 3 && v <= 30) value = String(roundVal(v / 10));
     if (testKey === "monocytes" && v > 12 && v <= 50) value = String(roundVal(v / 10));
   }
 
-  // هيموغلوبين: 18,6 بدل 13,6
+  // هيموغلوبين: صحّح فقط داخل نافذة قريبة من الاسم
   if (testKey === "hemoglobin") {
     const line = String(entry.rawLine || "");
-    const fromLine = line.match(/1[23][,.]\d+/);
+    const nameAt = line.search(/h[éeèôo]moglob|homoglosine/i);
+    const window = nameAt >= 0 ? line.slice(nameAt, nameAt + 80) : line.slice(0, 80);
+    const fromLine = window.match(/1[123][,.]\d+/);
     if (fromLine) value = cleanValue(fromLine[0]);
     else {
       v = parseFloat(value);
       if (v >= 17 && v <= 20) {
         const alt = Math.round((v - 5) * 10) / 10;
-        const ref = pickBestRefRange(line, entry.testName, finalUnit, alt);
+        const ref = pickBestRefRange(window, entry.testName, finalUnit, alt);
         if (ref && alt >= ref.min && alt <= ref.max) value = String(alt);
       }
     }

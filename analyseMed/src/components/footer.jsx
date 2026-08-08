@@ -5,20 +5,20 @@ import { useNavigate, useLocation } from "react-router-dom";
 
 const QUICK_LINKS = [
   { id: "home", href: "/", label: "Accueil" },
-  { id: "about", href: "#about", label: "À propos" },
-  { id: "formations", href: "/formations", label: "Formations" },
-  { id: "activities", href: "/activites", label: "Activités" },
-  { id: "infrastructures", href: "/infrastructures", label: "Infrastructures" },
+  { id: "about", href: "#about-us", label: "À propos" },
+  { id: "services", href: "#services", label: "Services" },
+  { id: "search", href: "#", label: "Recherche" },
+  { id: "alternatives", href: "#", label: "Alternatives" },
   { id: "contact", href: "#contact", label: "Contact" },
 ];
 
 const SERVICES = [
-  { id: "training_rooms", label: "Salles de formation" },
-  { id: "amphitheaters", label: "Amphithéâtre" },
-  { id: "accommodation", label: "Hébergement" },
-  { id: "restaurant", label: "Restauration" },
-  { id: "prayer", label: "Lieu de prière" },
-  { id: "spaces", label: "Espaces détente" },
+  { id: "search", label: "Recherche de médicaments" },
+  { id: "alternatives", label: "Alternatives & Génériques" },
+  { id: "details", label: "Informations détaillées" },
+  { id: "precautions", label: "Précautions d'emploi" },
+  { id: "substance", label: "Par substance active" },
+  { id: "ocr", label: "Lecture d'ordonnances" },
 ];
 
 const socials = [
@@ -76,8 +76,8 @@ const contactInfo = [
         <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
       </svg>
     ),
-    value: "contact@crfr-oujda.ma",
-    href: "mailto:contact@crfr-oujda.ma",
+    value: "tahaallay123@gmail.com",
+    href: "mailto:tahaallay123@gmail.com",
   },
   {
     icon: (
@@ -355,16 +355,16 @@ export default function Footer() {
               <a href="/" className="flex items-center gap-3 mb-5 group">
                 <div>
                   <div className="footer-display text-xl font-light text-gray-900 #e5e0d8] group-hover:text-[#0EA5E9] transition-colors">
-                    Analyse Med
+                    MedDora
                   </div>
                   <div className="text-[0.65rem] tracking-widest text-[#0EA5E9] uppercase">
-                    Centre de santé
+                    Guide Médicament
                   </div>
                 </div>
               </a>
 
               <p className="text-[0.8rem] leading-relaxed text-gray-600 (229,224,216,0.45)] mb-6 max-w-[230px]">
-                Votre centre de santé de confiance, offrant des services modernes et des infrastructures de pointe pour votre bien-être.
+                Votre guide de confiance pour trouver des médicaments, comparer les prix et accéder à des informations fiables sur les substances actives.
               </p>
 
               {/* Social */}
@@ -441,7 +441,7 @@ export default function Footer() {
           {/* ── BOTTOM BAR ── */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-[0.72rem] text-gray-500 (229,224,216,0.25)] text-center sm:text-left">
-              &copy; {new Date().getFullYear()} Analyse Med. Tous droits réservés.
+              &copy; {new Date().getFullYear()} MedDora. Tous droits réservés.
             </p>
 
             <div className="flex items-center gap-5">

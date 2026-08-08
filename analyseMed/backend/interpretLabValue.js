@@ -1,6 +1,6 @@
 /**
  * مقارنة القيمة بالمدى المرجعي + صياغة تفسير ودية.
- * المدى المرجعي يُستخرج ديناميكياً من OCR — بدون افتراض نطاق بالغين فقط.
+ * الأولوية: مدى OCR إن وُجد وكان منطقياً، وإلا قيم قاعدة donnees_analyse.
  */
 
 import { canonicalKey, isValidLabTest } from "./labTypes.js";
@@ -9,7 +9,13 @@ import {
   compareToRange as compareToRangeCore,
   extractRefRange,
   formatRangeText,
+  isPlausibleRef,
+  scoreParsedEntry,
 } from "./labRefRange.js";
+import {
+  alignValueToDbUnit,
+  lookupDbRefRange,
+} from "./lookupRefRange.js";
 
 // إعادة تصدير للتوافق
 export { extractRefRange, formatRangeText };
@@ -21,6 +27,54 @@ function compareToRange(value, ref) {
     statusLabel: result.statusLabel,
     statusLabelFr: result.statusLabelFr,
   };
+}
+
+function compareTextNormal(value, textNormal) {
+  const v = String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const n = String(textNormal || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  if (!v || !n) {
+    return { status: "unknown", statusLabel: "غير محدد", statusLabelFr: "non déterminé" };
+  }
+  const neg = /negatif|negative|absent|nil/.test(n);
+  const isNeg = /negatif|negative|absent|nil|non reactif/.test(v);
+  const isPos = /positif|positive|reactif/.test(v);
+  if (neg) {
+    if (isNeg || v === n) {
+      return { status: "normal", statusLabel: "طبيعي", statusLabelFr: "normal" };
+    }
+    if (isPos) {
+      return { status: "high", statusLabel: "مرتفع", statusLabelFr: "élevé" };
+    }
+  }
+  if (v === n || v.includes(n) || n.includes(v)) {
+    return { status: "normal", statusLabel: "طبيعي", statusLabelFr: "normal" };
+  }
+  return { status: "unknown", statusLabel: "غير محدد", statusLabelFr: "non déterminé" };
+}
+
+/**
+ * اختر المدى: الاعتماد فقط على قاعدة البيانات (donnees_analyse)
+ * يتم تجاهل المراجع من OCR تماماً لضمان الدقة والاتساق
+ */
+export function resolveRefRange(entry, { sex = null, preferOcr = false, dbMatchId = null } = {}) {
+  // الاعتماد على قاعدة البيانات (donnees_analyse) مع مطابقة الذكاء الاصطناعي Groq
+  const dbRef = lookupDbRefRange(entry.testName, {
+    unit: entry.unit,
+    value: entry.value,
+    sex,
+    dbMatchId: dbMatchId || entry.dbMatchId || null,
+  });
+
+  if (dbRef) return { ref: dbRef, source: "db" };
+  return { ref: null, source: "none" };
 }
 
 const FRIENDLY_HINTS_AR = {
@@ -112,20 +166,85 @@ export function getFriendlyHint(testName, status) {
   return GENERIC_HINTS_AR[status] || GENERIC_HINTS_AR.unknown;
 }
 
-export function enrichLabResult(entry) {
+export function enrichLabResult(entry, options = {}) {
   if (!isValidLabTest(entry.testName)) return null;
 
-  const ref = extractRefRange(entry.rawLine, entry.testName, entry.unit, entry.value);
-  const comparison = compareToRange(entry.value, ref);
-  const hint = getFriendlyHint(entry.testName, comparison.status);
+  // صفائح 100–900 مع /mm3 → غالباً G/l (208 × 10³)
+  let unit = entry.unit || "";
+  let value = entry.value;
+  const key = canonicalKey(entry.testName);
+  const num = parseFloat(String(value).replace(",", "."));
+  if (
+    key === "platelets" &&
+    Number.isFinite(num) &&
+    num >= 100 &&
+    num <= 900 &&
+    /\/mm3/i.test(unit)
+  ) {
+    unit = "G/l";
+  }
+
+  const normalizedEntry = { ...entry, unit, value };
+
+  const { ref, source } = resolveRefRange(normalizedEntry, {
+    preferOcr: true,
+    ...options,
+  });
+  let compareValue = normalizedEntry.value;
+  const displayUnit = normalizedEntry.unit || "";
+
+  if (source === "db" && ref?.dbUnit) {
+    const aligned = alignValueToDbUnit(
+      normalizedEntry.value,
+      normalizedEntry.unit,
+      ref.dbUnit,
+    );
+    if (Number.isFinite(aligned.value)) {
+      compareValue = aligned.value;
+    }
+  }
+
+  let comparison;
+  if (ref?.textNormal) {
+    comparison = compareTextNormal(normalizedEntry.value, ref.textNormal);
+  } else {
+    comparison = compareToRange(compareValue, ref);
+  }
+
+  const hint = getFriendlyHint(normalizedEntry.testName, comparison.status);
+  const rangeText = ref?.raw ?? (ref ? formatRangeText(ref) : null);
+
+  let rawScore = 0;
+  try {
+    rawScore = scoreParsedEntry({
+      ...normalizedEntry,
+      unit: displayUnit,
+    });
+  } catch {
+    rawScore = 40;
+  }
+  // حد أدنى: قيمة + وحدة مستخرجة ⇒ ليست 0%
+  if (normalizedEntry.value && displayUnit) rawScore = Math.max(rawScore, 45);
+  else if (normalizedEntry.value) rawScore = Math.max(rawScore, 30);
+  const confidence = Math.max(0, Math.min(100, Math.round(rawScore)));
 
   return {
-    ...entry,
-    refRange: ref?.raw ?? (ref ? formatRangeText(ref) : null),
+    ...normalizedEntry,
+    unit: displayUnit || normalizedEntry.unit,
+    valueForCompare: compareValue,
+    reference: rangeText || normalizedEntry.reference || "",
+    refRange: rangeText,
     refMin: ref?.min ?? null,
     refMax: ref?.max ?? null,
-    refSource: ref ? "ocr" : "none",
+    refUpperOnly: Boolean(ref?.upperOnly),
+    refSource: source,
+    refSex: ref?.sexUsed || null,
+    dbParam: ref?.dbParam || null,
+    dbCategory: ref?.category || null,
+    dbTypeAnalyse: ref?.typeAnalyse || null,
+    ocrLine: normalizedEntry.ocrLine || normalizedEntry.rawLine || null,
     ...comparison,
     interpretationHint: hint,
+    confidence,
   };
 }
