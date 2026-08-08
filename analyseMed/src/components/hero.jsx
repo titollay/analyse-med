@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 import Button from "../commont/btnScroll";
 import SearchInput from "./SearchInput";
 import pillsImage from "../assets/pills.png";
-import mediImage from "../assets/medi.png";
+// import mediImage from "../assets/medi.png";
 
 const item = {
   hidden: { opacity: 0, y: 32 },
@@ -84,7 +84,7 @@ export default function Hero() {
         />
 
         {/* Medi Image */}
-        <motion.img
+        {/* <motion.img
           initial={{ opacity: 0, x: -100 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 1, delay: 0.5 }}
@@ -95,7 +95,7 @@ export default function Hero() {
             transform: 'translateY(-50%) rotate(10deg)',
             filter: 'hue-rotate(180deg) saturate(1.2)',
           }}
-        />
+        /> */}
 
         <div className="relative z-20 flex flex-col items-center justify-center m-auto max-w-7xl px-8 gap-10">
           <motion.div
